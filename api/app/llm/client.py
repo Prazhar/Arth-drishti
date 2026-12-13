@@ -30,16 +30,24 @@ def available() -> bool:
     return bool(os.getenv("GEMINI_API_KEY"))
 
 
-def generate_json(prompt: str, *, model: str | None = None,
+def generate_json(prompt: str, *, model: str | None = None, schema: dict | None = None,
                   attempts: int = 4, timeout: int = 90):
-    """Send a prompt, get parsed JSON back. Raises LLMUnavailable on failure."""
+    """Send a prompt, get parsed JSON back. Raises LLMUnavailable on failure.
+
+    Pass `schema` to constrain the response shape. Asking for JSON without one
+    is unreliable — the model returned a bare list instead of the requested
+    object on one of two test documents.
+    """
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         raise LLMUnavailable("GEMINI_API_KEY is not set")
 
+    config = {"temperature": 0, "responseMimeType": "application/json"}
+    if schema:
+        config["responseSchema"] = schema
     body = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
+        "generationConfig": config,
     }).encode()
 
     last = ""

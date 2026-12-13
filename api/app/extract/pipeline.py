@@ -1,6 +1,7 @@
 """Run extraction + checks for an engagement, in the background."""
 from __future__ import annotations
 
+import os
 import re
 import traceback
 
@@ -10,7 +11,9 @@ from app.checks import rules
 from app import storage
 from app.db import SessionLocal
 from app.extract.concepts import concept_for, variant_for
+from app.extract.llm_statements import parse_with_llm
 from app.extract.narrative import business_overview, extract as extract_narrative
+from app.llm.client import available as llm_available
 from app.extract.statements import pdf_to_pages, parse_pages
 from app.analysis.commentary import generate as generate_commentary
 from app.analysis.metrics import compute as compute_metrics
@@ -108,6 +111,21 @@ def run_extraction(engagement_id: str) -> None:
                 with storage.as_local_file(doc.storage_path) as local:
                     pages = pdf_to_pages(local)
                 parsed = parse_pages(pages)
+                sources = {k: "pdf_layout_v1" for k in parsed}
+
+                # Where the deterministic parser found nothing, the layout is
+                # one it has not been taught. Fall back to the model rather
+                # than returning an empty statement. On layouts it does handle
+                # the parser is free, instant and reproducible, so it stays
+                # first — see app/extract/llm_statements.py.
+                mode = os.getenv("EXTRACTOR", "auto")
+                if mode != "deterministic" and llm_available():
+                    for kind in ("balance_sheet", "profit_loss"):
+                        if mode == "llm" or not parsed[kind].items:
+                            attempt = parse_with_llm(pages, kind)
+                            if attempt.items:
+                                parsed[kind] = attempt
+                                sources[kind] = "llm_v1"
             except Exception:
                 traceback.print_exc()
                 continue
@@ -129,7 +147,8 @@ def run_extraction(engagement_id: str) -> None:
                             section=item.section, is_subtotal=item.is_subtotal,
                             raw_line=item.raw,
                             unit="INR_crore", document_id=doc.id, page=item.page,
-                            extracted_by=f"pdf_layout_v1:{kind}", confidence=0.9,
+                            extracted_by=f"{sources.get(kind, 'pdf_layout_v1')}:{kind}",
+                            confidence=0.9 if sources.get(kind) == "pdf_layout_v1" else 0.75,
                         ))
         db.commit()
 

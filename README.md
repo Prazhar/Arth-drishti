@@ -62,8 +62,10 @@ annual report PDF
 
 ### Extraction
 
-Statements are located by heading, then table structure is inferred from
-character positions in the text layer:
+Two readers, in order.
+
+**The deterministic parser runs first.** Statements are located by heading,
+then table structure is inferred from character positions in the text layer:
 
 - **Value columns are found by clustering** the positions of unambiguous
   numbers, so the note-reference column is never mistaken for a figure.
@@ -81,6 +83,24 @@ character positions in the text layer:
 
 Period columns are read in whichever form the filer uses —
 `31st March, 2026`, `31.03.2026`, or `2025-26`.
+
+**A language model reads the page when the parser cannot.** An unfamiliar
+column arrangement or an unusually phrased heading produces nothing from the
+rules, and an empty statement is worse than a slower one. The fallback finds
+the page by content rather than by heading, and returns the same structure.
+
+The parser stays first because on layouts it handles it is free, instant and
+reproducible, and the model is none of those. Measured on ITC and Asian
+Paints, the two agree on **100 of 100** mapped figures, including the Asian
+Paints page that prints the balance sheet beside the P&L.
+
+Model output is trusted no further than rule output: group subtotals are
+summed on our side either way, and both must satisfy the same reconciliation
+checks. The model is explicitly told not to calculate anything.
+
+Set `EXTRACTOR` to change this: `auto` (default), `deterministic` to never
+call the model, or `llm` to force it — useful for comparing the two on a
+document you are unsure about.
 
 Beyond the primary statements it also extracts **segment reporting**,
 **revenue by product**, and a **narrative layer**: company identity decoded
@@ -261,6 +281,7 @@ Use your own key; none is bundled.
 |---|---|---|
 | `GEMINI_API_KEY` | *(unset)* | Required to enable the assistant. Without it the endpoint returns 503 and everything else works normally. |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Any model your key can reach. Free-tier keys are rate-limited and occasionally return 503; the client retries with backoff. |
+| `EXTRACTOR` | `auto` | `auto` falls back to the model only when the parser finds nothing. `deterministic` never calls it. `llm` forces it. |
 
 **This talks to Google only.** The client posts to
 `generativelanguage.googleapis.com` and authenticates with `x-goog-api-key`,
@@ -347,8 +368,9 @@ Stated plainly, because they matter more than the feature list.
 
 ## The optional model layer
 
-Setting `GEMINI_API_KEY` enables one thing: a concept-mapping assistant for
-printed labels the deterministic rules do not recognise.
+Setting `GEMINI_API_KEY` enables two things: the extraction fallback described
+above, and a concept-mapping assistant for printed labels the deterministic
+rules do not recognise.
 
 It is deliberately constrained. It may only choose from the existing concept
 vocabulary or answer null; anything outside the vocabulary is discarded. Its
