@@ -1,0 +1,14 @@
+api/storage/
+api/*.db
+api/.venv/
+diligencedesk/
+deploy/
+node_modules/
+dist/
+*.pdf
+*.txt
+!api/requirements.txt
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc
