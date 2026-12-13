@@ -427,6 +427,18 @@ def patch_concept_mapping(mapping_id: str, payload: schemas.MappingPatch,
     return {"id": m.id, "concept": m.concept, "confirmed": m.confirmed, "source": m.source}
 
 
+@app.get("/")
+def root():
+    """A bare URL hitting a 404 reads as broken, so say what this is."""
+    return {
+        "service": "Arth Drishti API",
+        "description": "Financial due diligence from Indian annual reports",
+        "docs": "/docs",
+        "health": "/health",
+        "note": "This is the API. The interface is deployed separately.",
+    }
+
+
 @app.get("/health")
 def health():
     return {"ok": True}
