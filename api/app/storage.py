@@ -42,10 +42,10 @@ def _s3():
 
 
 def _gcs(method: str, url: str, data: bytes | None = None, headers: dict | None = None):
-    from app.gcp import access_token
-    token = access_token()
+    from app import gcp
+    token = gcp.access_token()
     if not token:
-        raise RuntimeError("no Google credentials for GCS")
+        raise RuntimeError(f"no Google credentials for GCS ({gcp.last_error or 'unknown'})")
     request = urllib.request.Request(
         url, data=data, method=method,
         headers={"Authorization": f"Bearer {token}", **(headers or {})})

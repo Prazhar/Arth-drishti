@@ -11,27 +11,44 @@ import subprocess
 import time
 import urllib.request
 
-METADATA_TOKEN = ("http://metadata.google.internal/computeMetadata/v1/instance/"
-                  "service-account/token")
-METADATA_PROJECT = "http://metadata.google.internal/computeMetadata/v1/project/project-id"
+# The documented hostname does not always resolve inside a slim image, so the
+# link-local address is tried as well — it is the same server either way.
+METADATA_HOSTS = ("metadata.google.internal", "169.254.169.254")
+TOKEN_PATH = "/computeMetadata/v1/instance/service-accounts/default/token"
+PROJECT_PATH = "/computeMetadata/v1/project/project-id"
+
+
+def _metadata(path: str, timeout: int = 3):
+    last: Exception | None = None
+    for host in METADATA_HOSTS:
+        try:
+            request = urllib.request.Request(
+                f"http://{host}{path}", headers={"Metadata-Flavor": "Google"})
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except Exception as exc:
+            last = exc
+    raise RuntimeError(f"metadata server unreachable: {last}")
 
 _token: tuple[str, float] | None = None
 _project: str | None = None
 
 
+last_error: str = ""
+
+
 def access_token() -> str | None:
     """An OAuth token, cached until shortly before it expires."""
+    global last_error
     global _token
     if _token and _token[1] > time.time() + 60:
         return _token[0]
     try:
-        request = urllib.request.Request(METADATA_TOKEN, headers={"Metadata-Flavor": "Google"})
-        with urllib.request.urlopen(request, timeout=3) as response:
-            payload = json.load(response)
+        payload = json.loads(_metadata(TOKEN_PATH))
         _token = (payload["access_token"], time.time() + int(payload.get("expires_in", 3000)))
         return _token[0]
-    except Exception:
-        pass
+    except Exception as exc:
+        last_error = str(exc)[:160]
     try:
         out = subprocess.run(["gcloud", "auth", "print-access-token"],
                              capture_output=True, text=True, timeout=30)
@@ -53,10 +70,8 @@ def project_id() -> str | None:
     if _project:
         return _project
     try:
-        request = urllib.request.Request(METADATA_PROJECT, headers={"Metadata-Flavor": "Google"})
-        with urllib.request.urlopen(request, timeout=2) as response:
-            _project = response.read().decode()
-            return _project
+        _project = _metadata(PROJECT_PATH, timeout=2).decode()
+        return _project
     except Exception:
         pass
     try:

@@ -192,8 +192,16 @@ def complete_upload(doc_id: str, db: Session = Depends(get_db)):
     except Exception as exc:
         raise HTTPException(409, f"object not found in storage: {exc}") from exc
     doc.size_bytes = int(info.get("size", 0))
-    # GCS gives an MD5 rather than a SHA-256; it still identifies the bytes.
-    doc.sha256 = info.get("md5Hash")
+    # GCS reports an MD5, but every document uploaded through the API carries a
+    # hex SHA-256 — storing a different digest here would make the column mean
+    # two things. Streaming the object back also proves it is readable before
+    # extraction depends on it.
+    digest = hashlib.sha256()
+    with storage.as_local_file(doc.storage_path) as path:
+        with open(path, "rb") as handle:
+            while chunk := handle.read(1 << 20):
+                digest.update(chunk)
+    doc.sha256 = digest.hexdigest()
     db.commit()
     return schemas.DocumentOut.model_validate(doc)
 
