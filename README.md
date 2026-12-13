@@ -253,7 +253,25 @@ items behind it.
 export GEMINI_API_KEY=...            # macOS / Linux
 $env:GEMINI_API_KEY = "..."          # Windows PowerShell
 ```
-Set it in the shell that starts uvicorn. Never commit it.
+
+Set it in the shell that starts uvicorn — never in a file, never committed.
+Use your own key; none is bundled.
+
+| Variable | Default | Notes |
+|---|---|---|
+| `GEMINI_API_KEY` | *(unset)* | Required to enable the assistant. Without it the endpoint returns 503 and everything else works normally. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Any model your key can reach. Free-tier keys are rate-limited and occasionally return 503; the client retries with backoff. |
+
+**This talks to Google only.** The client posts to
+`generativelanguage.googleapis.com` and authenticates with `x-goog-api-key`,
+so an OpenAI, Anthropic or Groq key will not work as a drop-in. Supporting
+OpenAI-compatible providers would mean adding one alternative request shape in
+`api/app/llm/client.py` — everything above it already works against a closed
+concept vocabulary and does not care which model answered.
+
+Be aware that free API tiers commonly permit the provider to train on your
+inputs. Published annual reports are unaffected; a client's unfiled accounts
+are not.
 
 Then `POST /engagements/{id}/map-concepts` proposes concepts for labels the
 rules did not recognise. Proposals are stored unconfirmed and reach no figure
