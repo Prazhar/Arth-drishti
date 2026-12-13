@@ -31,6 +31,12 @@ SECTION_KEY = {
 RULES: list[tuple[str | None, str, str]] = [
     # --- profit and loss -------------------------------------------------
     (None, r"^revenue_from_operations$",                 "pl.revenue"),
+    # Some filers never print a single "Revenue from operations" line and give
+    # only its components (Asian Paints splits products / services / other).
+    # DERIVED below sums these into pl.revenue when the total is absent.
+    (None, r"^revenue_from_sale_of_products$",           "pl.revenue_products"),
+    (None, r"^revenue_from_sale_of_services$",           "pl.revenue_services"),
+    (None, r"^other_operating_revenue$",                 "pl.revenue_other_operating"),
     (None, r"^other_income$",                            "pl.other_income"),
     (None, r"^total_income",                             "pl.total_income"),
     (None, r"^cost_of_materials_consumed$",              "pl.cost_materials"),
@@ -155,3 +161,12 @@ def variant_for(label: str) -> str | None:
         if pattern.search(label):
             return name
     return None
+
+
+# A total that can be rebuilt from its parts when a filer does not print it.
+# Only used when the total itself was not extracted for that period and
+# document, so a company reporting both is never double-counted.
+DERIVED: list[tuple[str, list[str]]] = [
+    ("pl.revenue", ["pl.revenue_products", "pl.revenue_services",
+                    "pl.revenue_other_operating"]),
+]

@@ -163,15 +163,31 @@ def _columns(line: str, cols: tuple[int, int, float]) -> tuple[list[float], list
     c1, c2, tol = cols
     left: list[float] = []
     right: list[float] = []
+    found: list[tuple[int, float]] = []
     for m in VALUE_RE.finditer(line):
-        start = m.start()
         value = _to_float(m.group())
         if value is None:
             continue
+        found.append((m.start(), value))
+    for start, value in found:
         if abs(start - c1) <= tol:
             left.append(value)
         elif abs(start - c2) <= tol:
             right.append(value)
+
+    # A totals row is often set in a heavier face, which shifts the whole row a
+    # few characters right of the body rows — ITC's "TOTAL ASSETS" sits 12
+    # columns right of the items above it, so the current-year figure lands
+    # just inside its window and the prior-year figure just outside, and the
+    # comparative was being dropped. The two year columns are a fixed distance
+    # apart, so a value exactly that far from a matched one is its pair; a
+    # neighbouring statement's figures do not preserve that spacing.
+    if left and not right:
+        anchor = next(s for s, _ in found if abs(s - c1) <= tol)
+        for start, value in found:
+            if abs(start - (anchor + (c2 - c1))) <= tol:
+                right.append(value)
+                break
     return left, right
 
 

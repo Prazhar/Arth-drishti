@@ -152,7 +152,10 @@ def check_balance_sheet_identity(facts) -> list[dict]:
         if f.concept and f.value is not None:
             index.setdefault((f.concept, f.period, f.document_id), f.value)
 
-    keys = {(p, d) for (_c, p, d) in index}
+    # Narrative facts (CIN, auditor, registered office) carry no period. A
+    # balance-sheet identity has no meaning without one, so they must not
+    # manufacture a period to check.
+    keys = {(p, d) for (_c, p, d) in index if p}
     out = []
     for period, doc in sorted(keys, key=lambda k: (str(k[0]), str(k[1]))):
         for total_concept, parts, label in IDENTITIES:
