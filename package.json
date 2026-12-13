@@ -1,0 +1,15 @@
+{
+  "name": "diligencedesk-deploy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy:api": "wrangler deploy",
+    "deploy:web": "cd diligencedesk && npm run build && wrangler pages deploy dist --project-name diligencedesk"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "^0.0.33"
+  },
+  "devDependencies": {
+    "wrangler": "^4.42.0"
+  }
+}

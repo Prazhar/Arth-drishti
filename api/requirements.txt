@@ -1,0 +1,9 @@
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+sqlalchemy==2.1.10
+pydantic==2.14.4
+python-multipart==0.0.34
+# Postgres driver — used when DATABASE_URL points at Postgres rather than SQLite
+psycopg[binary]==3.2.3
+# R2 speaks the S3 API
+boto3==1.35.76

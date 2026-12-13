@@ -1,0 +1,32 @@
+# Uploaded and test documents — 2.7 GB of PDFs, freely re-downloadable
+api/storage/
+*.pdf
+*.txt
+!requirements.txt
+
+# Local database and extracted artefacts
+api/*.db
+api/diligencedesk.db
+
+# Python
+api/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+diligencedesk/node_modules/
+diligencedesk/dist/
+dist/
+
+# Secrets — never commit; GEMINI_API_KEY and Cloudflare tokens live in the shell
+.env
+.env.*
+*.pem
+.dev.vars
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/

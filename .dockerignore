@@ -1,0 +1,13 @@
+# Uploaded PDFs live in R2, never in the image (local storage is already 2.7 GB)
+api/storage/
+api/*.db
+api/.venv/
+diligencedesk/
+node_modules/
+dist/
+*.pdf
+*.txt
+.git/
+__pycache__/
+**/__pycache__/
+*.pyc

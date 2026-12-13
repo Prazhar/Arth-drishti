@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "diligencedesk-api",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+
+  "containers": [
+    {
+      "class_name": "ApiContainer",
+      "scheduling_policy": "durable_object",
+      // standard-2: 1 vCPU / 6 GiB / 12 GB disk. pdftotext on a 400-page
+      // report is CPU-bound, so a half-vCPU instance roughly doubles the wait.
+      "instance_type": "standard-2",
+      "max_instances": 2,
+      "images": { "base": { "dockerfile": "./Dockerfile" } }
+    }
+  ],
+
+  "durable_objects": {
+    "bindings": [{ "name": "API_CONTAINER", "class_name": "ApiContainer" }]
+  },
+
+  "exports": {
+    "ApiContainer": { "type": "durable-object", "storage": "sqlite" }
+  },
+
+  "r2_buckets": [
+    { "binding": "DOCUMENTS", "bucket_name": "diligencedesk-documents" }
+  ],
+
+  "observability": { "enabled": true }
+}
