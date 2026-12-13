@@ -626,7 +626,8 @@ function Body({ node, status, imported, tables, exceptions, extracting, byConcep
   }
 
   if (isExecSummary) {
-    return <ExecutiveSummary data={dashboard} onOpenSection={onOpenSection} />
+    return <ExecutiveSummary data={dashboard} onOpenSection={onOpenSection}
+                             exceptions={exceptions} />
   }
 
   if (hasProfile) {
@@ -648,10 +649,18 @@ function Body({ node, status, imported, tables, exceptions, extracting, byConcep
             <div className="flex items-start gap-2">
               <span className={[
                 'mt-1 w-1.5 h-1.5 rounded-full shrink-0',
-                x.severity === 'high' ? 'bg-red-500'
+                x.verdict === 'blocked' ? 'bg-ink-400'
+                  : x.severity === 'high' ? 'bg-red-500'
                   : x.severity === 'medium' ? 'bg-amber-400' : 'bg-ink-300'].join(' ')} />
               <div className="min-w-0">
-                <div className="text-[13px] font-medium text-ink-900">{x.title}</div>
+                <div className="text-[13px] font-medium text-ink-900">
+                  {x.verdict === 'blocked' && (
+                    <span className="mr-1.5 align-middle text-[10px] font-semibold uppercase
+                                     tracking-wide text-ink-500 bg-ink-100 ring-1 ring-ink-200
+                                     rounded px-1.5 py-0.5">could not run</span>
+                  )}
+                  {x.title}
+                </div>
                 <div className="text-[12.5px] text-ink-500 mt-0.5">{x.detail}</div>
                 {x.note && (
                   <div className="mt-1.5 text-[12px] text-ink-600 border-l-2 border-ink-200 pl-2">

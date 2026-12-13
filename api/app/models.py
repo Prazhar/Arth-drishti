@@ -102,6 +102,8 @@ class Exception_(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     engagement_id: Mapped[str] = mapped_column(ForeignKey("engagements.id"), index=True)
     rule_id: Mapped[str] = mapped_column(String(64), index=True)
+    # fail = the check ran and disagreed; blocked = it could not run at all
+    verdict: Mapped[str] = mapped_column(String(16), default="fail")
     severity: Mapped[str] = mapped_column(String(16), default="medium")  # high | medium | low
     title: Mapped[str] = mapped_column(String(512))
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)

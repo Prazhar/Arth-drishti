@@ -333,7 +333,8 @@ def get_exceptions(eid: str, db: Session = Depends(get_db)):
     order = {"high": 0, "medium": 1, "low": 2}
     rows.sort(key=lambda x: (order.get(x.severity, 3), x.title))
     return [
-        {"id": x.id, "rule_id": x.rule_id, "severity": x.severity, "title": x.title,
+        {"id": x.id, "rule_id": x.rule_id, "verdict": x.verdict,
+         "severity": x.severity, "title": x.title,
          "detail": x.detail, "amount": x.amount, "section_id": x.section_id,
          "fact_ids": x.fact_ids, "status": x.status, "note": x.note}
         for x in rows

@@ -1,7 +1,16 @@
 """Deterministic checks over the fact store.
 
-Each rule returns dicts shaped like the Exception model, so they can be
-persisted and triaged in the UI.
+Every rule returns one of three verdicts, never a silent pass:
+
+  FAIL     the check ran and the numbers disagree
+  BLOCKED  the check could not run — an input it needs was never extracted
+  (pass)   the check ran and agreed, so nothing is emitted
+
+The distinction matters more than it sounds. A check whose inputs are missing
+used to look exactly like a check that passed, which produced false
+confidence twice: a balance-sheet identity test ran with no inputs on one
+filer, and liquidity ratios silently disappeared on another. An extraction
+that finds nothing must look like a failure, not like a clean report.
 """
 from __future__ import annotations
 
@@ -15,6 +24,23 @@ TOLERANCE_REL = 0.001    # 0.1% of the larger side
 
 def normalise(label: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")
+
+
+FAIL = "fail"
+BLOCKED = "blocked"
+
+# Without these a report cannot be meaningfully analysed, so their absence is
+# reported as an incomplete extraction rather than as an empty section.
+ANCHORS = {
+    "pl.revenue": "revenue from operations",
+    "assets.total": "total assets",
+    "equity.total": "total equity",
+}
+
+
+def _blocked(rule_id: str, title: str, detail: str, section_id: str | None = None) -> dict:
+    return dict(rule_id=rule_id, verdict=BLOCKED, severity="high",
+                section_id=section_id, title=title, detail=detail, amount=None)
 
 
 def _material(a: float, b: float) -> bool:
@@ -45,12 +71,17 @@ def check_balance_sheet_balances(facts) -> list[dict]:
 
     out = []
     for period, sides in sorted(by_period.items()):
-        if "assets" not in sides or "liabilities" not in sides:
+        missing = [n for n in ("assets", "liabilities") if n not in sides]
+        if missing:
+            out.append(_blocked(
+                "bs_balances",
+                f"Balance sheet could not be checked for {period}",
+                f"not extracted: {', '.join(missing)}", "afs-bs"))
             continue
         a, l = sides["assets"], sides["liabilities"]
         if _material(a, l):
             out.append(dict(
-                rule_id="bs_balances", severity="high", section_id="afs-bs",
+                rule_id="bs_balances", verdict=FAIL, severity="high", section_id="afs-bs",
                 title=f"Balance sheet does not balance in {period}",
                 detail=f"Total assets {a:,.2f} vs total equity and liabilities {l:,.2f}",
                 amount=round(a - l, 2),
@@ -90,7 +121,7 @@ def check_restatements(facts) -> list[dict]:
         for other_doc, other in values[1:]:
             if _material(base, other):
                 out.append(dict(
-                    rule_id="restatement", severity="high", section_id="afs",
+                    rule_id="restatement", verdict=FAIL, severity="high", section_id="afs",
                     title=f"{rows[0].key} for {period} differs between reports",
                     detail=(f"{base:,.2f} in one report vs {other:,.2f} in another "
                             f"— difference {other - base:,.2f}"),
@@ -127,13 +158,20 @@ def check_balance_sheet_identity(facts) -> list[dict]:
         for total_concept, parts, label in IDENTITIES:
             total = index.get((total_concept, period, doc))
             values = [index.get((c, period, doc)) for c in parts]
-            if total is None or any(v is None for v in values):
+            absent = [c for c, v in zip(parts, values) if v is None]
+            if total is None or absent:
+                # Never skip quietly: a check with no inputs is not a pass.
+                lacking = ([total_concept] if total is None else []) + absent
+                out.append(_blocked(
+                    "bs_identity",
+                    f"{label.capitalize()} could not be reconciled for {period}",
+                    f"not extracted: {', '.join(lacking)}", "afs-bs"))
                 continue
             summed = sum(values)
             if not _material(summed, total):
                 continue
             out.append(dict(
-                rule_id="bs_identity", severity="high", section_id="afs-bs",
+                rule_id="bs_identity", verdict=FAIL, severity="high", section_id="afs-bs",
                 title=f"Extracted groups do not add up to {label} for {period}",
                 detail=(f"the groups sum to {summed:,.2f} against {total:,.2f} printed "
                         f"— a line item is being missed or double-counted"),
@@ -142,7 +180,25 @@ def check_balance_sheet_identity(facts) -> list[dict]:
     return out
 
 
-ALL_RULES = [check_balance_sheet_balances, check_restatements,
+def check_anchors(facts) -> list[dict]:
+    """Did extraction find the figures without which nothing else is meaningful?
+
+    A document that yields a handful of facts should not render as a confident
+    report with empty sections — it should say that extraction failed.
+    """
+    found = {f.concept for f in facts if f.concept and f.value is not None}
+    missing = [name for concept, name in ANCHORS.items() if concept not in found]
+    if not missing:
+        return []
+    return [_blocked(
+        "extraction_incomplete",
+        "Extraction did not find the core financial statements",
+        f"missing: {', '.join(missing)}. The statements were probably not located — "
+        f"a scanned PDF with no text layer, a consolidated-only report, or a layout "
+        f"not yet handled.")]
+
+
+ALL_RULES = [check_anchors, check_balance_sheet_balances, check_restatements,
              check_balance_sheet_identity]
 
 

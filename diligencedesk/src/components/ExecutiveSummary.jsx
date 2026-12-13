@@ -6,9 +6,13 @@ import { Pill } from './AreaAnalysis'
  * movement, the key indicators and the scorecard. Everything below the
  * scorecard lives in the section it belongs to.
  */
-export default function ExecutiveSummary({ data, onOpenSection }) {
+export default function ExecutiveSummary({ data, onOpenSection, exceptions = [] }) {
   if (!data) return null
   const { counts, summary, kpis, areas, unavailable = [] } = data
+  // If the core statements were never located, say so instead of presenting
+  // empty sections as though the company simply had nothing to report.
+  const incomplete = exceptions.find((x) => x.rule_id === 'extraction_incomplete')
+  const blocked = exceptions.filter((x) => x.verdict === 'blocked').length
 
   const fmtDelta = (k) => {
     if (k.delta == null) return null
@@ -19,6 +23,16 @@ export default function ExecutiveSummary({ data, onOpenSection }) {
 
   return (
     <div className="mt-3">
+      {incomplete && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <div className="text-[13px] font-semibold text-amber-900">{incomplete.title}</div>
+          <p className="mt-1 text-[13px] text-amber-900/80">{incomplete.detail}</p>
+          <p className="mt-2 text-[12px] text-amber-900/60">
+            Figures below are incomplete and should not be relied on.
+          </p>
+        </div>
+      )}
+
       <div className="rounded-xl border border-ink-200 bg-white p-5">
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {Object.entries(counts).map(([verdict, n]) => (
@@ -32,6 +46,12 @@ export default function ExecutiveSummary({ data, onOpenSection }) {
         </div>
         {summary && (
           <p className="mt-3 text-[13.5px] leading-relaxed text-ink-700">{summary}</p>
+        )}
+        {blocked > 0 && (
+          <p className="mt-2 text-[12px] text-ink-500">
+            {blocked} check{blocked === 1 ? '' : 's'} could not run because an input was
+            never extracted — see Key Findings.
+          </p>
         )}
       </div>
 
