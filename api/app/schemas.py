@@ -55,3 +55,10 @@ class ExceptionPatch(BaseModel):
 class MappingPatch(BaseModel):
     concept: str | None = None
     confirmed: bool | None = None
+
+
+class UploadStart(BaseModel):
+    filename: str
+    source_id: str
+    description: str | None = None
+    content_type: str = "application/pdf"

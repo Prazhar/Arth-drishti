@@ -43,7 +43,16 @@ export default function NewEngagement({ onCreate }) {
       for (const [sourceId, entry] of Object.entries(imports)) {
         if (entry.files?.length) {
           setSubmitting(`Uploading ${entry.label}`)
-          await api.uploadDocuments(eng.id, sourceId, entry.files, entry.description)
+          // Large files bypass the API: Cloud Run rejects bodies over 32 MiB.
+          const big = [...entry.files].filter((f) => f.size > api.DIRECT_UPLOAD_OVER)
+          const small = [...entry.files].filter((f) => f.size <= api.DIRECT_UPLOAD_OVER)
+          for (const file of big) {
+            setSubmitting(`Uploading ${file.name}`)
+            await api.uploadDirect(eng.id, sourceId, file, entry.description)
+          }
+          if (small.length) {
+            await api.uploadDocuments(eng.id, sourceId, small, entry.description)
+          }
         } else {
           await api.connectSource(eng.id, sourceId)
         }

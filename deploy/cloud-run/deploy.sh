@@ -22,7 +22,7 @@ gcloud run deploy "$SERVICE" \
   --timeout 600 \
   --max-instances 3 \
   --set-secrets "GEMINI_API_KEY=gemini-api-key:latest" \
-  --set-env-vars "STORAGE_BACKEND=${STORAGE_BACKEND:-local},CORS_ORIGINS=${CORS_ORIGINS:-*}" \
+  --set-env-vars "STORAGE_BACKEND=${STORAGE_BACKEND:-gcs},GCS_BUCKET=${GCS_BUCKET:-arth-drishti-documents-939236959104},CORS_ORIGINS=${CORS_ORIGINS:-*}" \
   ${DATABASE_URL:+--set-env-vars "DATABASE_URL=$DATABASE_URL"}
 
 gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)'

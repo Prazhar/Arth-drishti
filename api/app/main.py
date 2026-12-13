@@ -148,6 +148,56 @@ async def upload_documents(
     return [schemas.DocumentOut.model_validate(d) for d in saved]
 
 
+@app.post("/engagements/{eid}/uploads/start", status_code=201)
+def start_upload(eid: str, payload: schemas.UploadStart, db: Session = Depends(get_db)):
+    """Hand back a URI the browser can send the file straight to.
+
+    Cloud Run caps an HTTP/1 request body at 32 MiB and annual reports
+    routinely exceed it, so large files never pass through the API at all.
+    """
+    _get(db, eid)
+    if payload.source_id not in catalog.SOURCE_IDS:
+        raise HTTPException(422, f"Unknown source_id '{payload.source_id}'")
+    if payload.source_id in catalog.REQUIRE_DESCRIPTION and not (payload.description or "").strip():
+        raise HTTPException(422, f"A description is required for '{payload.source_id}' uploads")
+    if storage.BACKEND != "gcs":
+        raise HTTPException(409, "direct upload needs STORAGE_BACKEND=gcs")
+
+    doc = models.Document(
+        engagement_id=eid, source_id=payload.source_id,
+        filename=payload.filename, content_type=payload.content_type,
+        description=(payload.description or "").strip() or None,
+    )
+    db.add(doc)
+    db.flush()
+    key = f"{eid}/{doc.id}__{doc.filename}"
+    try:
+        uri = storage.start_resumable_upload(key, payload.content_type)
+    except Exception as exc:
+        raise HTTPException(502, f"could not open an upload session: {exc}") from exc
+    doc.storage_path = f"gs://{storage.GCS_BUCKET}/{key}"
+    db.commit()
+    return {"document_id": doc.id, "upload_uri": uri}
+
+
+@app.post("/documents/{doc_id}/complete", response_model=schemas.DocumentOut)
+def complete_upload(doc_id: str, db: Session = Depends(get_db)):
+    """Confirm the object landed, and record what actually arrived."""
+    doc = db.get(models.Document, doc_id)
+    if not doc or not doc.storage_path:
+        raise HTTPException(404, "Document not found")
+    key = doc.storage_path.split("/", 3)[-1]
+    try:
+        info = storage.object_info(key)
+    except Exception as exc:
+        raise HTTPException(409, f"object not found in storage: {exc}") from exc
+    doc.size_bytes = int(info.get("size", 0))
+    # GCS gives an MD5 rather than a SHA-256; it still identifies the bytes.
+    doc.sha256 = info.get("md5Hash")
+    db.commit()
+    return schemas.DocumentOut.model_validate(doc)
+
+
 @app.post("/engagements/{eid}/connect/{source_id}", response_model=schemas.EngagementOut)
 def connect_source(eid: str, source_id: str, db: Session = Depends(get_db)):
     """Placeholder for fetch-type sources (MCA, GST, Tally, tax) until the

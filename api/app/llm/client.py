@@ -16,10 +16,11 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 import time
 import urllib.error
 import urllib.request
+
+from app.gcp import access_token as _access_token, project_id as _project
 
 DEFAULT_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VERTEX_LOCATION = os.getenv("VERTEX_LOCATION", "global")
@@ -40,51 +41,6 @@ _vertex_blocked = False
 
 class LLMUnavailable(RuntimeError):
     pass
-
-
-def _project() -> str | None:
-    project = os.getenv("GOOGLE_CLOUD_PROJECT") or os.getenv("GCP_PROJECT")
-    if project:
-        return project
-    try:  # on Cloud Run the metadata server knows
-        request = urllib.request.Request(
-            "http://metadata.google.internal/computeMetadata/v1/project/project-id",
-            headers={"Metadata-Flavor": "Google"})
-        with urllib.request.urlopen(request, timeout=2) as response:
-            return response.read().decode()
-    except Exception:
-        pass
-    try:
-        out = subprocess.run(["gcloud", "config", "get-value", "project"],
-                             capture_output=True, text=True, timeout=15)
-        return (out.stdout or "").strip() or None
-    except Exception:
-        return None
-
-
-def _access_token() -> str | None:
-    """An OAuth token for Vertex, cached until shortly before it expires."""
-    global _token
-    if _token and _token[1] > time.time() + 60:
-        return _token[0]
-    try:
-        request = urllib.request.Request(METADATA, headers={"Metadata-Flavor": "Google"})
-        with urllib.request.urlopen(request, timeout=3) as response:
-            payload = json.load(response)
-        _token = (payload["access_token"], time.time() + int(payload.get("expires_in", 3000)))
-        return _token[0]
-    except Exception:
-        pass
-    try:
-        out = subprocess.run(["gcloud", "auth", "print-access-token"],
-                             capture_output=True, text=True, timeout=30)
-        token = (out.stdout or "").strip()
-        if token:
-            _token = (token, time.time() + 2700)
-            return token
-    except Exception:
-        pass
-    return None
 
 
 def available() -> bool:
