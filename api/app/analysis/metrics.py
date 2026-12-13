@@ -197,6 +197,19 @@ def compute(facts) -> list[Derived]:
         add("return.roe", p, roe * 100 if roe is not None else None, "%",
             fid("pl.pat") + fid("equity.total"), "PAT / total equity")
 
+        # --- tax and payables detail ----------------------------------------
+        tax_total, tax_ids = idx.sum(["pl.tax_current", "pl.tax_deferred"], p)
+        add("ratio.effective_tax", p,
+            (_div(tax_total, pbt) or 0) * 100 if _div(tax_total, pbt) is not None else None,
+            "%", tax_ids + fid("pl.pbt"), "(current + deferred tax) / PBT")
+
+        msme = idx.get("liabilities.current.trade_payables_msme", p)
+        payables_total, payables_ids = idx.sum(PAYABLES, p)
+        share = _div(msme, payables_total)
+        add("ratio.msme_payables", p, share * 100 if share is not None else None, "%",
+            fid("liabilities.current.trade_payables_msme") + payables_ids,
+            "dues to micro and small enterprises / total trade payables")
+
         # --- common size ------------------------------------------------------
         for concept in ("pl.cost_materials", "pl.employee_cost", "pl.other_expenses",
                         "pl.depreciation", "pl.finance_costs", "pl.excise_duty"):

@@ -45,6 +45,7 @@ AREAS: list[Area] = [
         Measure("growth.revenue.yoy", "Revenue growth", METRIC, "%", NEUTRAL, "line"),
     ], section_id="is-revenue"),
     Area("materials", "Cost of materials", [
+        Measure("pl.cost_materials", "Cost of materials consumed", FACT, " cr", NEUTRAL, "bar"),
         Measure("common_size.pl.cost_materials", "Materials as % of sales",
                 METRIC, "%", UP_BAD, "line"),
     ], section_id="is-rm"),
@@ -53,6 +54,7 @@ AREAS: list[Area] = [
         Measure("common_size.pl.employee_cost", "As % of sales", METRIC, "%", UP_BAD, "line"),
     ], section_id="is-employee"),
     Area("other_expenses", "Other expenses", [
+        Measure("pl.other_expenses", "Other expenses", FACT, " cr", NEUTRAL, "bar"),
         Measure("common_size.pl.other_expenses", "As % of sales", METRIC, "%", UP_BAD, "line"),
     ], section_id="is-sga"),
     Area("ebitda", "EBITDA", [
@@ -63,13 +65,19 @@ AREAS: list[Area] = [
         Measure("pl.finance_costs", "Finance costs", FACT, " cr", UP_BAD, "bar"),
         Measure("ratio.interest_cover", "Interest cover", METRIC, "x", UP_GOOD, "line"),
     ], section_id="is-finance"),
-    Area("pat", "Profit after tax", [
+    Area("pat", "Profit after tax and tax expense", [
         Measure("pl.pat", "PAT", FACT, " cr", UP_GOOD, "bar"),
         Measure("margin.pat", "PAT margin", METRIC, "%", UP_GOOD, "line"),
+        Measure("ratio.effective_tax", "Effective tax rate", METRIC, "%", NEUTRAL, "line"),
     ], section_id="is-tax"),
     Area("fixed_assets", "Fixed assets", [
         Measure("assets.noncurrent.ppe", "Property, plant and equipment",
                 FACT, " cr", NEUTRAL, "bar"),
+        # Capital work-in-progress is the capex pipeline: a rising balance
+        # means spending that has not yet begun earning.
+        Measure("assets.noncurrent.cwip", "Capital work-in-progress",
+                FACT, " cr", NEUTRAL, "line"),
+        Measure("assets.noncurrent.rou", "Right-of-use assets", FACT, " cr", NEUTRAL, "line"),
     ], section_id="bs-fa"),
     Area("inventory", "Inventory", [
         Measure("assets.current.inventories", "Inventory", FACT, " cr", NEUTRAL, "bar"),
@@ -82,10 +90,19 @@ AREAS: list[Area] = [
     ], section_id="bs-debtors"),
     Area("payables", "Trade payables", [
         Measure("days.payables", "Creditor days", METRIC, " days", NEUTRAL, "line"),
+        # Dues to micro and small enterprises carry statutory payment terms,
+        # so the split is a disclosure a reviewer asks about.
+        Measure("liabilities.current.trade_payables_msme", "Dues to micro and small enterprises",
+                FACT, " cr", NEUTRAL, "bar"),
+        Measure("ratio.msme_payables", "MSME share of payables", METRIC, "%", NEUTRAL, "line"),
     ], section_id="bs-creditors"),
     Area("borrowings", "Borrowings and net debt", [
         Measure("debt.net", "Net debt", METRIC, " cr", UP_BAD, "bar"),
         Measure("ratio.debt_equity", "Debt to equity", METRIC, "x", UP_BAD, "line"),
+        Measure("liabilities.current.borrowings", "Current borrowings",
+                FACT, " cr", UP_BAD, "line"),
+        Measure("liabilities.noncurrent.borrowings", "Non-current borrowings",
+                FACT, " cr", NEUTRAL, "line"),
     ], section_id="bs-borrowings"),
     Area("returns", "Net worth and returns", [
         Measure("equity.total", "Net worth", FACT, " cr", UP_GOOD, "bar"),

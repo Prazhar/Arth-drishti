@@ -472,6 +472,12 @@ def parse_segments(pages: list[str]) -> ParsedStatement:
         for ln in lines:
             if SEGMENT_STOP.search(ln):
                 break
+            # Everything after the segment total is reconciliation — finance
+            # costs, interest earned, tax — not a business line. Without this
+            # a wrapped reconciling caption is captured as a segment.
+            if re.match(r"\s*(Segment Total|Eliminations?)\b", ln, re.I):
+                block = None
+                continue
             matched = next((k for k, rx in SEGMENT_BLOCKS.items() if rx.search(ln)), None)
             if matched:
                 block = matched
