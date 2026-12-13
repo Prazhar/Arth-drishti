@@ -119,10 +119,29 @@ numbers. Underlying data sits behind a toggle on each section.
 Python 3.11+, Node 20+, and **poppler** — the extractor shells out to
 `pdftotext`, so nothing works without it.
 
+**macOS**
 ```bash
-brew install poppler                     # macOS
-sudo apt-get install poppler-utils       # Debian / Ubuntu
-pdftotext -v                             # confirm it is on PATH
+brew install poppler
+```
+
+**Debian / Ubuntu**
+```bash
+sudo apt-get install poppler-utils
+```
+
+**Windows** — pick whichever package manager you have:
+```powershell
+scoop install poppler
+choco install poppler
+conda install -c conda-forge poppler
+```
+Without one, download a build from
+[poppler-windows releases](https://github.com/oschwartz10612/poppler-windows/releases),
+unzip it, and add its `Library\bin` directory to your `PATH`.
+
+Confirm it worked — this must print a version, on every platform:
+```
+pdftotext -v
 ```
 
 ### 2. Clone and install
@@ -130,16 +149,31 @@ pdftotext -v                             # confirm it is on PATH
 ```bash
 git clone https://github.com/Prazhar/Arth-drishti.git
 cd Arth-drishti
+```
 
-# backend
+**macOS / Linux**
+```bash
 cd api
 python3 -m venv .venv
 ./.venv/bin/pip install -r requirements.txt
 
-# frontend
 cd ../diligencedesk
 npm install
 ```
+
+**Windows (PowerShell)**
+```powershell
+cd api
+py -3.11 -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+
+cd ..\diligencedesk
+npm install
+```
+
+The virtual environment's interpreter lives at `.venv/bin/` on macOS and Linux
+and `.venv\Scripts\` on Windows. Every command below is written for the
+former — substitute the latter on Windows.
 
 ### 3. Get an annual report
 
@@ -158,7 +192,17 @@ year against its own later filing is what surfaces restatements.
 
 ```bash
 cd api
-./.venv/bin/python -m scripts.ingest "ITC Limited" ~/reports/itc-202{3,4,5,6}.pdf
+./.venv/bin/python -m scripts.ingest "ITC Limited" \
+    ~/reports/itc-2023.pdf ~/reports/itc-2024.pdf \
+    ~/reports/itc-2025.pdf ~/reports/itc-2026.pdf
+```
+
+On Windows:
+```powershell
+cd api
+.venv\Scripts\python -m scripts.ingest "ITC Limited" `
+    C:\reports\itc-2023.pdf C:\reports\itc-2024.pdf `
+    C:\reports\itc-2025.pdf C:\reports\itc-2026.pdf
 ```
 
 It prints what it found:
@@ -177,12 +221,16 @@ statements — see Troubleshooting. A SQLite database is created at
 
 ### 5. Run both services
 
+**macOS / Linux**
 ```bash
-# terminal 1
-cd api && ./.venv/bin/uvicorn app.main:app --port 8000
+cd api && ./.venv/bin/uvicorn app.main:app --port 8000     # terminal 1
+cd diligencedesk && npm run dev                            # terminal 2
+```
 
-# terminal 2
-cd diligencedesk && npm run dev
+**Windows (PowerShell)**
+```powershell
+cd api; .venv\Scripts\uvicorn app.main:app --port 8000      # terminal 1
+cd diligencedesk; npm run dev                               # terminal 2
 ```
 
 Open **http://localhost:5173**. The frontend expects the API on
@@ -202,8 +250,10 @@ items behind it.
 ### Optional: the concept-mapping assistant
 
 ```bash
-export GEMINI_API_KEY=...        # before starting uvicorn
+export GEMINI_API_KEY=...            # macOS / Linux
+$env:GEMINI_API_KEY = "..."          # Windows PowerShell
 ```
+Set it in the shell that starts uvicorn. Never commit it.
 
 Then `POST /engagements/{id}/map-concepts` proposes concepts for labels the
 rules did not recognise. Proposals are stored unconfirmed and reach no figure
@@ -214,7 +264,7 @@ it.
 
 | Symptom | Cause |
 |---|---|
-| `pdftotext not found on PATH` | poppler is not installed — see step 1 |
+| `pdftotext not found on PATH` | poppler is not installed, or on Windows its `bin` directory was never added to `PATH` — see step 1 |
 | Few facts, `periods []` | the parser did not locate the statements. Likely a scanned PDF with no text layer (unsupported), a consolidated-only report, or a layout not yet handled |
 | `facts` but `exceptions 0` on one report | expected — the restatement check needs at least two years |
 | Frontend loads but is empty | the API is not running, or `VITE_API` points elsewhere |
