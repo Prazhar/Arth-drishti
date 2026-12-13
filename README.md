@@ -112,28 +112,113 @@ numbers. Underlying data sits behind a toggle on each section.
 
 ---
 
-## Running it
+## Running it locally
 
-Requires Python 3.11+, Node 20+, and `poppler-utils` for `pdftotext`.
+### 1. Prerequisites
+
+Python 3.11+, Node 20+, and **poppler** — the extractor shells out to
+`pdftotext`, so nothing works without it.
 
 ```bash
+brew install poppler                     # macOS
+sudo apt-get install poppler-utils       # Debian / Ubuntu
+pdftotext -v                             # confirm it is on PATH
+```
+
+### 2. Clone and install
+
+```bash
+git clone https://github.com/Prazhar/Arth-drishti.git
+cd Arth-drishti
+
 # backend
 cd api
 python3 -m venv .venv
 ./.venv/bin/pip install -r requirements.txt
-./.venv/bin/uvicorn app.main:app --port 8000
-
-# ingest a report (repeat for each year)
-./.venv/bin/python -m scripts.ingest "Company Name" /path/to/annual-report.pdf
 
 # frontend
 cd ../diligencedesk
 npm install
-npm run dev          # http://localhost:5173
 ```
 
-Multiple years of the same company should be ingested into one engagement —
-that is what enables the restatement check and multi-year trends.
+### 3. Get an annual report
+
+**The repository contains no PDFs** — they are large and freely available, so
+they are deliberately excluded. Download one or more from a company's investor
+relations page, or from the BSE or NSE corporate filings sections.
+
+The three filers this has been verified against are ITC, Hindustan Unilever
+and Asian Paints. Standalone (not consolidated) statements are what the
+parser reads.
+
+### 4. Ingest
+
+Multiple years of the same company go into **one** engagement — comparing a
+year against its own later filing is what surfaces restatements.
+
+```bash
+cd api
+./.venv/bin/python -m scripts.ingest "ITC Limited" ~/reports/itc-202{3,4,5,6}.pdf
+```
+
+It prints what it found:
+
+```
+facts       704  (597 mapped to concepts)
+subtotals   40
+duplicates  0
+periods     ['FY22', 'FY23', 'FY24', 'FY25', 'FY26']
+exceptions  40
+```
+
+A low fact count or an empty `periods` list means the parser did not find the
+statements — see Troubleshooting. A SQLite database is created at
+`api/diligencedesk.db` on first run; delete it to start clean.
+
+### 5. Run both services
+
+```bash
+# terminal 1
+cd api && ./.venv/bin/uvicorn app.main:app --port 8000
+
+# terminal 2
+cd diligencedesk && npm run dev
+```
+
+Open **http://localhost:5173**. The frontend expects the API on
+`http://localhost:8000`; override with `VITE_API` if you move it.
+
+You can also create an engagement and upload PDFs through the UI instead of
+the CLI — same pipeline, with a progress indicator while it parses.
+
+### 6. Reading the output
+
+Open the engagement and start at **Executive Summary**: verdict counts, key
+indicators and a scorecard linking into each section. Every section with a
+computed verdict shows its charts, a trend reading, and the positives and
+concerns that follow. *View data* on any section reveals the extracted line
+items behind it.
+
+### Optional: the concept-mapping assistant
+
+```bash
+export GEMINI_API_KEY=...        # before starting uvicorn
+```
+
+Then `POST /engagements/{id}/map-concepts` proposes concepts for labels the
+rules did not recognise. Proposals are stored unconfirmed and reach no figure
+until confirmed via `PATCH /concept-mappings/{id}`. Everything works without
+it.
+
+### Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| `pdftotext not found on PATH` | poppler is not installed — see step 1 |
+| Few facts, `periods []` | the parser did not locate the statements. Likely a scanned PDF with no text layer (unsupported), a consolidated-only report, or a layout not yet handled |
+| `facts` but `exceptions 0` on one report | expected — the restatement check needs at least two years |
+| Frontend loads but is empty | the API is not running, or `VITE_API` points elsewhere |
+| Numbers look wrong | check the balance-sheet identity result in the ingest output before trusting anything downstream |
 
 ### Layout
 
